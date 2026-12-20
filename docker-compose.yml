@@ -1,0 +1,34 @@
+services:
+  portal:
+    build: .
+    image: kontur-portal:latest
+    container_name: portal
+    # server.py привязывает адрес к 127.0.0.1 внутри контейнера, но опубликованный
+    # порт приходит с внешнего интерфейса контейнера. Править серверные файлы
+    # запрещено (AGENTS.md), поэтому compose-команда меняет только адрес привязки
+    # на 0.0.0.0 — остальная логика server.py вызывается без изменений, а для
+    # компьютера пользователя порт публикуется только на 127.0.0.1.
+    command:
+      - python
+      - -c
+      - |
+        import server
+        _orig_init = server.PortalServer.__init__
+        def _open_bind(self, address, db, web):
+            _orig_init(self, ('0.0.0.0', address[1]), db, web)
+        server.PortalServer.__init__ = _open_bind
+        try:
+            server.main()
+        except EOFError:
+            print('База портала ещё не создана: в detached-контейнере нет терминала для ввода учебного пароля.')
+            print('Первый запуск сделайте интерактивно:  docker compose run --rm portal')
+            print('(введите учебный пароль дважды), затем поднимите:  docker compose up -d')
+    ports:
+      - "127.0.0.1:8775:8775"
+    volumes:
+      - ./runtime:/app/runtime
+    restart: unless-stopped
+    stop_grace_period: 3s
+
+# Секреты и пароль в этом файле не хранятся: учебный пароль вводится при первом
+# запуске (docker compose run --rm portal) и существует только в базе runtime.

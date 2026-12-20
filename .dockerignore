@@ -1,0 +1,7 @@
+# Служебные и локальные данные в образ сборки не входят.
+runtime/
+.git/
+.gitignore
+__pycache__/
+.env
+*.cookie
